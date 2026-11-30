@@ -152,15 +152,72 @@ output "ssh_command" {
 
 # hosts.ini 자동생성
 resource "local_file" "ansible_inventory"{
-
+  # 만들 파일의 경로 
+  filename = "${path.module}/hosts.ini"
+  # 파일의 내용
+  content = <<-EOT
+    [aws_amazon]
+    ${aws_instance.my_ec2.public_ip}
+  EOT
 }
 
 # ansible.cfg 자동생성
 resource "local_file" "ansible_cfg"{
-
+  # 만들 파일의 경로 
+  filename = "${path.module}/ansible.cfg"
+  # 파일의 내용
+  content = <<-EOT
+    [defaults]
+    inventory = ./hosts.ini
+    private_key_file = ./lecture-key.pem   
+  EOT
 }
 
 # ec2 준비 완료후 ansible 플레이북 연속 실행
+# null_resource 안에 있는 실행블럭은 순서대로 실행된다
+# remote-exec 가 더 앞에 있기 때문에 remote-exec 가 local-exec 보다 미리 실행된다 
 resource "null_resource" "run_ansible"{
-  
+  # null_resource 를 언제 실행할것인지에 대한 방아쇠 설정
+  triggers = {
+    instance_id = aws_instance.my_ec2.id
+    pem_key     = local_file.ssh_key.id
+    inventory   = local_file.ansible_inventory.id
+    ansible_cfg = local_file.ansible_cfg.id
+  }
+
+  # amazon linux 초기 부팅(cloud-init) 의 완료 대기 
+  # 원격실행 
+  provisioner "remote-exec" {
+    # 원격으로 접속해서 실행할 shell script 여러줄을 작성 
+    inline = [
+      "echo 'SSH connected, waiting for cloud-init...'",
+      "sudo cloud-init status --wait || true",
+      "echo 'EC2 is ready!'"
+    ]
+    # 원격 접속 정보 
+    connection {
+      type        = "ssh"
+      user        = "ec2-user"
+      private_key = tls_private_key.pk.private_key_pem
+      host        = aws_instance.my_ec2.public_ip
+      timeout     = "5m"
+    }    
+  }
+
+  # mgmt 에서 실행할 내용 (local 실행)
+  provisioner "local-exec" {
+    # 현재 실행 경로에서 playbook 을 실행하도록 
+    working_dir = path.module
+    # 실행 명령어
+    command = "ansible-playbook ec2_bootstrap.yml postgre_setup.yml scott_setup.yml"
+  }
+
+  # 특정 자원이 만들어 지고 난 다음 실행되도록 설정 
+  depends_on = [
+    aws_instance.my_ec2,
+    local_file.ssh_key,
+    local_file.ansible_inventory,
+    local_file.ansible_cfg    
+  ]
+
 }
