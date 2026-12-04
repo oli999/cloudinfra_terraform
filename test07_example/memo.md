@@ -19,3 +19,27 @@ backend "s3"{
 ### terraform apply 결과 
 
 <img src="./images/image.png">
+
+## tfstate migrate S3 원격 백엔드 → Local로 전환하기
+
+```bash
+# 1. backend "s3" 블록 주석 처리 또는 삭제main.tf(또는 backend.tf)의 terraform 블록 안에 있는 backend "s3" 설정을 주석 처리하거나 삭제합니다.
+# 2. migrate
+terraform init -migrate-state
+# 3. terraform.tfstate 파일 확인
+cat terraform.tfstate
+# 4. 상태 목록 확인
+terraform state list
+```
+
+## tfstate Local → S3 원격 백엔드로 전환하기
+
+```bash
+# 1. backend "s3" 블록 추가
+
+# 2. S3로 상태 파일 업로드(-migrate-state)
+terraform init -migrate-state
+
+# 3. local 에 terraform.tfstate 파일이 비워 졌는지 확인
+terraform state list
+```
