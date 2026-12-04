@@ -13,15 +13,52 @@ terraform {
 # grafana 접속 url 정보와 인증 정보 명시 
 provider "grafana"{
     url = "http://172.16.8.200:3000"
+    # 계정:비밀번호
     auth = "admin:admin"
 }
 
+# Node Exporter Full 대시보드(ID: 1860) 배포
+resource "grafana_dashboard" "node_exporter" {
+  # 루트(Dashboards)에 배치하려면 folder 줄을 생략하고, 폴더에 넣으려면 주석을 해제합니다.
+  # folder    = grafana_folder.test_alerts.uid
+  overwrite = true
+
+  config_json = replace(
+    file("${path.module}/dashboards/node_exporter_full.json"),
+    "$${DS_PROMETHEUS}",
+    grafana_data_source.prometheus.uid
+  )
+}
+
+# prometheus datasource 만들기
+resource "grafana_data_source" "prometheus"{
+  type = "prometheus"
+  name = "prometheus"
+  # prometheus api 서버의 정보
+  url = "http://localhost:9090"
+  is_default = true
+}
+
+# 알림 규칙 전용 폴더 생성
+resource "grafana_folder" "my_alerts"{
+  title = "MyAlerts"
+}
+
+# contact point 설정 (Telegram contact point 를 추가하는 작업)
+resource "grafana_contact_point" "telegram" {
+  name = "Telegram_Alert"
+  telegram {
+    token = "9251847573:AAEGlEfPXrJZHXP-wHqxCMtxsmR_rmS1lm4"
+    chat_id = "8657291983"
+  }
+}
 
 
 resource "grafana_rule_group" "rule_group_28b39f92b2fda190" {
   org_id           = 1
   name             = "checkPer1min"
-  folder_uid       = "fzxd5l"
+  # rule group 을 보관할 폴더의 uid 를 위에서 미리 만들어둔 정보를 참조 하도록 한다.
+  folder_uid       = grafana_folder.my_alerts.uid
   interval_seconds = 60
 
   rule {
@@ -35,8 +72,8 @@ resource "grafana_rule_group" "rule_group_28b39f92b2fda190" {
         from = 600
         to   = 0
       }
-
-      datasource_uid = "dg5top5dc9e68b"
+      # prometheus datasource 의 uid 를 참조하도록 한다.
+      datasource_uid = grafana_data_source.prometheus.uid
       model          = "{\"editorMode\":\"code\",\"expr\":\"100 - (avg by(instance) (rate(node_cpu_seconds_total{mode=\\\"idle\\\"}[1m])) * 100)\",\"instant\":true,\"intervalMs\":1000,\"legendFormat\":\"__auto\",\"maxDataPoints\":43200,\"range\":false,\"refId\":\"A\"}"
     }
     data {
@@ -60,7 +97,8 @@ resource "grafana_rule_group" "rule_group_28b39f92b2fda190" {
     is_paused = false
 
     notification_settings {
-      contact_point = "Telegram_Alert"
+      # 위에서 미리 정의한 contact point 를 참조 하도록 한다.
+      contact_point = grafana_contact_point.telegram.name
     }
   }
   rule {
@@ -75,7 +113,8 @@ resource "grafana_rule_group" "rule_group_28b39f92b2fda190" {
         to   = 0
       }
 
-      datasource_uid = "dg5top5dc9e68b"
+      # prometheus datasource 의 uid 를 참조하도록 한다.
+      datasource_uid = grafana_data_source.prometheus.uid
       model          = "{\"editorMode\":\"code\",\"expr\":\"up{job=\\\"node\\\", instance!=\\\"127.0.0.1:9100\\\"}\",\"instant\":true,\"intervalMs\":1000,\"legendFormat\":\"__auto\",\"maxDataPoints\":43200,\"range\":false,\"refId\":\"A\"}"
     }
     data {
@@ -99,7 +138,8 @@ resource "grafana_rule_group" "rule_group_28b39f92b2fda190" {
     is_paused = false
 
     notification_settings {
-      contact_point = "Telegram_Alert"
+      # 위에서 미리 정의한 contact point 를 참조 하도록 한다.
+      contact_point = grafana_contact_point.telegram.name
     }
   }
   rule {
@@ -114,7 +154,8 @@ resource "grafana_rule_group" "rule_group_28b39f92b2fda190" {
         to   = 0
       }
 
-      datasource_uid = "dg5top5dc9e68b"
+      # prometheus datasource 의 uid 를 참조하도록 한다.
+      datasource_uid = grafana_data_source.prometheus.uid
       model          = "{\"editorMode\":\"code\",\"expr\":\"(1 - (node_filesystem_avail_bytes{mountpoint=\\\"/\\\"} / node_filesystem_size_bytes{mountpoint=\\\"/\\\"})) * 100\",\"instant\":true,\"intervalMs\":1000,\"legendFormat\":\"__auto\",\"maxDataPoints\":43200,\"range\":false,\"refId\":\"A\"}"
     }
     data {
@@ -138,7 +179,8 @@ resource "grafana_rule_group" "rule_group_28b39f92b2fda190" {
     is_paused = false
 
     notification_settings {
-      contact_point = "Telegram_Alert"
+      # 위에서 미리 정의한 contact point 를 참조 하도록 한다.
+      contact_point = grafana_contact_point.telegram.name
     }
   }
   rule {
@@ -153,7 +195,8 @@ resource "grafana_rule_group" "rule_group_28b39f92b2fda190" {
         to   = 0
       }
 
-      datasource_uid = "dg5top5dc9e68b"
+      # prometheus datasource 의 uid 를 참조하도록 한다.
+      datasource_uid = grafana_data_source.prometheus.uid
       model          = "{\"editorMode\":\"code\",\"expr\":\"(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100\",\"instant\":true,\"intervalMs\":1000,\"legendFormat\":\"__auto\",\"maxDataPoints\":43200,\"range\":false,\"refId\":\"A\"}"
     }
     data {
@@ -177,7 +220,8 @@ resource "grafana_rule_group" "rule_group_28b39f92b2fda190" {
     is_paused = false
 
     notification_settings {
-      contact_point = "Telegram_Alert"
+      # 위에서 미리 정의한 contact point 를 참조 하도록 한다.
+      contact_point = grafana_contact_point.telegram.name
     }
   }
 }
