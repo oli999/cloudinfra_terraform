@@ -18,7 +18,12 @@ backend "s3"{
 ```
 ### terraform apply 결과 
 
-<img src="./images/image.png">
+<img src="./images/image01.png">
+
+### 동기화 lock 
+
+<img src="./images/image02.png">
+
 
 ## tfstate migrate S3 원격 백엔드 → Local로 전환하기
 

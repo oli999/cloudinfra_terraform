@@ -1,9 +1,12 @@
 # test02_basic/example/main.tf
 
 # version 명시하기 
+
+# 협업시 버전 차이로 인한 오류를 방지하기 위해서 버전을 고정하는 역활
 terraform {
-  required_version = "~>1.14.0"
+  required_version = "~>1.17.0" # 1.17.x 버전대만 허용, 1.18.0 이상은 차단 
   required_providers {
+    # 사용할 외부 플러그인(provider) 목록과 버전 정의
     aws = {
         source = "hashicorp/aws"
         version = "~> 6.0"
@@ -11,9 +14,10 @@ terraform {
   }
 }
 
-# 1. provider 설정
-provider "aws" {
-    region = "ap-northeast-2" # 서울 리전 
+# provider 설정
+# 실제 인프라를 생성할 클라우드 플렛폼과 대상 리전을 지정
+provider "aws"{
+    region = "ap-northeast-2" # 아시아 태평양(서울) 리전 
 }
 
 # 2. vpc 및 네트워크 생성 (인프라의 기초 공사)
