@@ -1,0 +1,142 @@
+# awscli_setup.yml
+---
+- name: Rocky Linux AWS CLI v2 설치, 자격 증명 설정 및 PostgreSQL 자동 백업 구성
+  hosts: 172.16.1.201
+  become: yes
+
+  vars:
+    # Terraform local-exec에서 전달한 환경변수 읽기
+    aws_access_key: "{{ lookup('env', 'TF_AWS_ACCESS_KEY') }}"
+    aws_secret_key: "{{ lookup('env', 'TF_AWS_SECRET_KEY') }}"
+    aws_region: "{{ lookup('env', 'TF_AWS_REGION') | default('ap-northeast-2', true) }}"
+    s3_bucket_name: "{{ lookup('env', 'TF_S3_BUCKET') }}"
+    telegram_token: "{{ lookup('env', 'TF_TELEGRAM_TOKEN') }}"
+    telegram_chat_id: "{{ lookup('env', 'TF_TELEGRAM_CHAT_ID') }}"
+    backup_script_path: "/usr/local/bin/pg_s3_backup.sh"
+    backup_log_path: "/var/lib/pgsql/pg_s3_backup.log"
+  tasks:
+    - name: 1. 필수 패키지(unzip) 설치
+      dnf:
+        name: unzip
+        state: present
+
+    - name: 2. AWS CLI v2 설치 여부 확인
+      stat:
+        path: /usr/local/bin/aws
+      register: aws_cli_bin
+
+    - name: 3. AWS CLI v2 설치 파일 다운로드
+      get_url:
+        url: "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip"
+        dest: "/tmp/awscliv2.zip"
+        mode: '0644'
+      when: not aws_cli_bin.stat.exists
+
+    - name: 4. 압축 해제
+      unarchive:
+        src: "/tmp/awscliv2.zip"
+        dest: "/tmp"
+        remote_src: yes
+      when: not aws_cli_bin.stat.exists
+
+    - name: 5. AWS CLI v2 설치 스크립트 실행
+      command: /tmp/aws/install
+      args:
+        creates: /usr/local/bin/aws
+
+    - name: 6. sudo/cron 환경 인식을 위한 심볼릭 링크 생성
+      file:
+        src: /usr/local/bin/aws
+        dest: /usr/bin/aws
+        state: link
+
+    - name: 7. 설치 임시 파일 정리
+      file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /tmp/awscliv2.zip
+        - /tmp/aws
+
+    - name: 8. AWS CLI 버전 확인
+      command: /usr/bin/aws --version
+      register: aws_version
+      changed_when: false
+
+    - name: 9. 버전 출력
+      debug:
+        msg: "{{ aws_version.stdout }}"
+
+    - name: 10. postgres 계정 AWS CLI 자격 증명 설정 (비대화형)
+      shell: |
+        aws configure set aws_access_key_id "{{ aws_access_key }}"
+        aws configure set aws_secret_access_key "{{ aws_secret_key }}"
+        aws configure set region "{{ aws_region }}"
+        aws configure set output "json"
+      args:
+        chdir: /tmp
+      become: yes
+      become_user: postgres
+      no_log: true
+
+    - name: 11. 텔레그램 알림 포함 PostgreSQL S3 백업 스크립트 배포
+      copy:
+        dest: "{{ backup_script_path }}"
+        owner: postgres
+        group: postgres
+        mode: '0700'
+        content: |
+          #!/bin/bash
+          set -euo pipefail
+
+          # 본인의 bucket 이름을 여기에 작성한다 
+          BUCKET_NAME="{{ s3_bucket_name }}"
+          TIMESTAMP=$(date +%Y%m%d_%H%M%S)
+          BACKUP_FILE="/tmp/all_backup_${TIMESTAMP}.sql.gz"
+
+          TELEGRAM_TOKEN="{{ telegram_token }}"
+          TELEGRAM_CHAT_ID="{{ telegram_chat_id }}"
+
+          # 텔레그램 메세지 전송함수 
+          send_telegram(){
+              # 함수에 전달되는 문자열을 msg 라는 지역변수에 담기
+              local msg="$1"
+              curl -fsS -X POST "https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage" \
+                  --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+                  --data-urlencode "text=${msg}" > /dev/null || true
+          }
+
+          # 에러가 났을때 실행되는 함수
+          on_error(){
+              local exit_code=$?
+              send_telegram "[PostgreSQL 백업 실패]"
+              # 종료하기
+              exit "${exit_code}"
+          }
+
+          # 에러가 발생했을때 on_error 함수를 호출하면서 LineNumber 를 전달하도록 한다
+          # try~catch 와 비슷한 역활
+          trap  'on_error $LINENO' ERR
+
+          # 1. 클러스터 전체 덤프 및 즉시 gzip 압축
+          pg_dumpall | gzip > "${BACKUP_FILE}"
+
+          # 2. S3 날짜별 폴더 경로로 업로드
+          aws s3 cp "${BACKUP_FILE}" "s3://${BUCKET_NAME}/daily/all_backup_${TIMESTAMP}.sql.gz"
+
+          # 3. 로컬 임시 파일 정리
+          rm -f "${BACKUP_FILE}"
+
+          # 4. 성공 알림 전송
+          send_telegram "[PostgreSQL 백업 성공]"
+
+      no_log: true  # TELEGRAM_TOKEN 노출 방지
+
+    - name: 12. postgres 계정 crontab 자동 백업 스케줄 등록 (매일 새벽 2시)
+      cron:
+        name: "PostgreSQL S3 Daily Backup"
+        user: postgres
+        minute: "0"
+        hour: "2"
+        job: "{{ backup_script_path }} >> {{ backup_log_path }} 2>&1"
+        state: present

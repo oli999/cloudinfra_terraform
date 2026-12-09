@@ -1,0 +1,35 @@
+# awscli_remove.yml
+---
+- name: Rocky Linux AWS CLI 및 PostgreSQL 자동 백업 설정 초기화
+  hosts: 172.16.1.201
+  become: yes
+
+  tasks:
+    - name: 1. postgres 계정 crontab 백업 스케줄 제거
+      cron:
+        name: "PostgreSQL S3 Daily Backup"
+        user: postgres
+        state: absent
+
+    - name: 2. 백업 스크립트 및 로그 파일 삭제
+      file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /usr/local/bin/pg_s3_backup.sh
+        - /var/lib/pgsql/pg_s3_backup.log
+
+    - name: 3. postgres 계정 AWS 자격 증명(~/.aws) 삭제
+      file:
+        path: /var/lib/pgsql/.aws
+        state: absent
+
+    - name: 4. AWS CLI 심볼릭 링크 및 바이너리 제거 (선택)
+      file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /usr/bin/aws
+        - /usr/local/bin/aws
+        - /usr/local/bin/aws_completer
+        - /usr/local/aws-cli
