@@ -1,0 +1,18 @@
+# create_file.yml
+---
+- name: Terraform 에서 환경변수를 전달받아서 활용하기
+  hosts: localhost
+  connection: local
+
+  vars:
+    # lookup() 함수를 이용해서 원하는 환경변수의 내용을 읽어올수 있다.
+    msg_from_tf: "{{ lookup('env', 'TF_MESSAGE') }}"
+    telegram_token: "{{ lookup('env', 'TELEGRAM_TOKEN') }}"
+  
+  tasks:
+    - name: 텍스트 파일 생성
+      copy:
+        dest: "/tmp/hello_tf_ansible.txt"
+        content: |
+          전달받은 메세지: {{ msg_from_tf }}
+          텔레그램 토큰: {{ telegram_token }}

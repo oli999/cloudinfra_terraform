@@ -1,0 +1,12 @@
+# delete_file.yml
+---
+- name: 생성했던 텍스트 파일 삭제
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  tasks:
+    - name: 텍스트 파일 제거
+      file:
+        path: "/tmp/hello_tf_ansible.txt"
+        state: absent
