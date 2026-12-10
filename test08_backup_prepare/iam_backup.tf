@@ -54,20 +54,36 @@ output "backup_iam_secret_key" {
   sensitive = true
 }
 
+
 resource "terraform_data" "setup_aws_cli" {
   
   triggers_replace = [
     aws_iam_access_key.pg_backup_key.id
-  ]
+  ]  
 
   provisioner "local-exec" {
     command = "ansible-playbook awscli_setup.yml"
     environment = {
-      
+      TF_AWS_ACCESS_KEY = aws_iam_access_key.pg_backup_key.id
+      TF_AWS_SECRET_KEY = aws_iam_access_key.pg_backup_key.secret
+      TF_AWS_REGION     = "ap-northeast-2"
+      TF_S3_BUCKET      = aws_s3_bucket.db_backup.id
+      TF_TELEGRAM_TOKEN = var.telegram_token
+      TF_TELEGRAM_CHAT_ID = var.telegram_chat_id      
     }
   }
   provisioner "local-exec" {
     when = destroy
     command = "ansible-playbook awscli_remove.yml"
   }
+}
+
+# terraform.tfvars 에 선언한 변수의 이름과 동일한 variable 의 이름을 만들어야 기본값으로 설정된다.
+variable "telegram_token" {
+  type = string
+  sensitive = true # 민감한 정보는 노출이 되지 않도록 설정
+}
+
+variable "telegram_chat_id" {
+  type = string
 }

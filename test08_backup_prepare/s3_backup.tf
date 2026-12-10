@@ -7,31 +7,6 @@
 # 1단계: Terraform으로 백업 전용 S3 버킷 및 수명 주기 구축
 # DB 백업 파일에는 민감한 데이터가 포함되므로 암호화와 버전 관리를 켜고, 비용이 무한정 늘어나지 않도록 수명 주기(Lifecycle) 정책으로 30일이 지난 백업은 자동 삭제되도록 구성합니다.
 
-terraform {
-  required_version = "~> 1.17.0"
-  required_providers {
-    aws = {
-      source  = "hashicorp/aws"
-      version = "~> 6.0"
-    }
-  }
-  # terraform 의 상태관리를 위한 remote 백엔드 설정
-  backend "s3"{
-    # test07_tfstate_s3 에서 만들었던 버킷의 아이디를 적는다. 
-    bucket = "ktcloud-tfstate-32807836"
-    # 버킷의 하위폴더 test12_postgres 를 만들고 그안에 terraform.tfstate 가 만들어 지도록 설정
-    key = "test12_postgres/terraform.tfstate"
-    region = "ap-northeast-2"
-    # tfstate 에는 민감한 정보가 있을수 있기 때문에 암호화
-    encrypt = true
-    # apply or destroy 가 진행중에 있을때는 lock 을 걸어두는 설정 (동기화 문제 해결)
-    use_lockfile = true
-  }
-}
-
-provider "aws" {
-  region = "ap-northeast-2"
-}
 
 resource "random_id" "backup_suffix" {
   byte_length = 4
