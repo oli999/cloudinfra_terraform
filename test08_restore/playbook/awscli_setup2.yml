@@ -40,6 +40,12 @@
       args:
         creates: /usr/local/bin/aws
 
+    - name: 6. sudo/cron 환경 인식을 위한 심볼릭 링크 생성
+      file:
+        src: /usr/local/bin/aws
+        dest: /usr/bin/aws
+        state: link 
+           
     - name: 7. 설치 임시 파일 정리
       file:
         path: "{{ item }}"

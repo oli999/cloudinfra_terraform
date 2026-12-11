@@ -1,0 +1,10 @@
+# site_restore.yml
+---
+- name: 1. postgresql 설치 및 기본구성
+  import_playbook: postgre_setup.yml
+
+- name: 2. aws cli 설치 및 자격증명 설정
+  import_playbook: awscli_setup2.yml
+
+- name: 3. S3 을 이용한 백업 복구
+  import_playbook: postgre_s3_restore.yml

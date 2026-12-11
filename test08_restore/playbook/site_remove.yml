@@ -1,0 +1,8 @@
+# site_remove.yml
+---
+- name: 1. aws cli 자격증명 제거
+  import_playbook: awscli_remove2.yml
+
+- name: 2. postgresql 제거
+  import_playbook: postgre_remove.yml
+

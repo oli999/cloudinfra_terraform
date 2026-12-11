@@ -5,7 +5,7 @@
   become: yes
 
   vars:
-    s3_bucket: "pg-backup-47f79567"
+    s3_bucket: "{{ lookup('env', 'TF_S3_BUCKET') }}"
     s3_prefix: "daily/"
     remote_restore_path: "/tmp/all_backup.sql"
     target_db_name: "scott_db"
