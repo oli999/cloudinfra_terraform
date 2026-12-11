@@ -217,7 +217,8 @@ resource "aws_instance" "my_ec2" {
     subnet_id               = aws_subnet.private_subnet.id       
     
     vpc_security_group_ids  = [aws_security_group.ssh_sg.id] 
-    key_name                = aws_key_pair.kp.key_name  
+    key_name                = aws_key_pair.kp.key_name 
+    # 중요한 설정  
     source_dest_check       = false  
     
     # 대장 ec2 가 만들어지는 시점에 tailscale 에 접속해서 vpn 연결을 활성화 하는작업을 script 구현하겠다
