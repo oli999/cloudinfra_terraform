@@ -1,7 +1,7 @@
 # awscli_remove.yml
 ---
 - name: Rocky Linux AWS CLI 및 PostgreSQL 자동 백업 설정 초기화
-  hosts: 172.16.1.201
+  hosts: 172.16.1.202
   become: yes
 
   tasks:
