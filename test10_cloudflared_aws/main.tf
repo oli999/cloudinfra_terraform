@@ -312,7 +312,7 @@ resource "random_password" "tunnel_secret" {
 # 8-2. Cloudflare Tunnel 본체 생성
 resource "cloudflare_zero_trust_tunnel_cloudflared" "vmware_tunnel" {
   account_id = var.cloudflare_account_id
-  name       = "vmware-local-tunnel"
+  name       = "aws-tunnel"
   secret     = base64encode(random_password.tunnel_secret.result)
 }
 
