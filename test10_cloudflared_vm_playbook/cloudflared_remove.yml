@@ -1,0 +1,15 @@
+# cloudflared_remove.yml
+
+---
+- name: Cloudflare Tunnel 에이전트(cloudflared) 서비스 중지 및 제거
+  hosts: localhost
+  connection: local
+  become: true
+
+  tasks:
+    - name: cloudflared 시스템 서비스 제거
+      command:
+        cmd: cloudflared service uninstall
+      register: uninstall_result
+      failed_when: false
+      changed_when: uninstall_result.rc == 0

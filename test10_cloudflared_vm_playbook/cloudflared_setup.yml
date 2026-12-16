@@ -1,0 +1,50 @@
+# cloudflared_setup.yml
+
+---
+- name: Cloudflare Tunnel 에이전트(cloudflared) 설치 및 서비스 등록
+  hosts: localhost
+  connection: local
+  become: true
+
+  vars:
+    # Terraform local-exec에서 전달한 환경변수 읽기
+    tunnel_token: "{{ lookup('env', 'CF_TUNNEL_TOKEN') }}"
+    rpm_url: "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-x86_64.rpm"
+    deb_url: "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb"
+
+  tasks:
+    - name: Cloudflare DNS 및 터널 전파 대기 (15초)
+      ansible.builtin.pause:
+        seconds: 15
+
+    - name: RHEL/Rocky 계열 cloudflared 패키지 설치
+      ansible.builtin.dnf:
+        name: "{{ rpm_url }}"
+        state: present
+        disable_gpg_check: true
+      when: ansible_os_family == "RedHat"
+
+    - name: Debian/Ubuntu 계열 cloudflared 패키지 설치
+      ansible.builtin.apt:
+        deb: "{{ deb_url }}"
+        state: present
+      when: ansible_os_family == "Debian"
+
+    - name: 기존 cloudflared systemd 서비스 등록 여부 확인
+      ansible.builtin.stat:
+        path: /etc/systemd/system/cloudflared.service
+      register: cf_service_file
+
+    - name: 터널 토큰으로 cloudflared 시스템 서비스 등록
+      ansible.builtin.command:
+        cmd: "cloudflared service install {{ tunnel_token }}"
+      when:
+        - not cf_service_file.stat.exists
+        - tunnel_token | length > 0
+      no_log: true
+
+    - name: cloudflared 서비스 활성화 및 시작
+      ansible.builtin.systemd:
+        name: cloudflared
+        state: started
+        enabled: true
