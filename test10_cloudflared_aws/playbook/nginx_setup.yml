@@ -1,0 +1,26 @@
+# playbook/nginx_setup.yml
+
+---
+- name: Amazon Linux 2023에 Nginx 설치 및 웹 서버 구동
+  hosts: ec2
+  remote_user: ec2-user
+  become: true
+
+  tasks:
+    - name: Nginx 패키지 설치
+      ansible.builtin.dnf:
+        name: nginx
+        state: present
+
+    - name: 테스트용 기본 웹 페이지(index.html) 배포
+      copy:
+        dest: /usr/share/nginx/html/index.html
+        content: |
+          <h1>Hello from AWS EC2 (Nginx + Cloudflare Tunnel)</h1>
+        mode: "0644"
+
+    - name: Nginx 서비스 활성화 및 시작
+      systemd:
+        name: nginx
+        state: started
+        enabled: true
