@@ -1,0 +1,24 @@
+# nginx_setup.yml
+---
+- name: Hello world deploy
+  hosts: all
+  become: true
+  tasks:
+    - name: Install nginx
+      dnf:
+        name: nginx
+        state: present
+        # Packer가 임시 EC2를 띄운 직후에는 OS 백그라운드에서 dnf-makecache가 실행 중일 수 있어 dnf 잠금(Lock) 에러가 간헐적으로 발생
+        lock_timeout: 60
+
+    - name: Create web page
+      copy:
+        content: "<h1>Hello World from Packer</h1>\n"
+        dest: /usr/share/nginx/html/index.html
+        mode: "0644"
+
+    - name: Start nginx
+      service:
+        name: nginx
+        state: started
+        enabled: true
