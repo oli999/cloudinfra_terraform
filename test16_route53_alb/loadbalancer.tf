@@ -18,6 +18,76 @@ output "certificate_arn" {
   value = data.aws_acm_certificate.issued_cert.arn
 }
 
+#  HTTPS 리스너: 인증서를 달고 443 포트를 개방합니다.
+resource "aws_lb_listener" "https" {
+  # 아래에서 만든 ALB 의 arn 
+  load_balancer_arn = aws_lb.web_alb.arn
+  port              = "443"
+  protocol          = "HTTPS"
+  ssl_policy        = "ELBSecurityPolicy-2016-08"
+  
+  # 여기에서는 route53.tf 를 실행하지 않고 미리 발급받은 인증서의 arn 을 사용한다
+  certificate_arn = data.aws_acm_certificate.issued_cert.arn
+
+  # 리스너가 받은 요청을 처리하는 기본 동작 설정
+  default_action {
+    type             = "forward"
+    # 전달할 목적지의 고유 주소(ARN)
+    # 위에서 정의한 Target Group(바구니)으로 손님을 보냅니다.
+    # 결국 "ALB 입구 -> 리스너 -> 대상 그룹 -> 실제 EC2" 순으로 연결
+    target_group_arn = aws_lb_target_group.web_tg.arn
+  }
+}
+
+# 80 port 로 들어오는 요청을 443 port 로 리다일렉트 시킨다 
+resource "aws_lb_listener" "web_listener" {
+  load_balancer_arn = aws_lb.web_alb.arn
+  port              = "80"
+  protocol          = "HTTP"
+  # 443 port 로 리다일렉트 이동시키는 설정
+  default_action {
+    type = "redirect"
+    redirect {
+      port        = "443"
+      protocol    = "HTTPS"
+      status_code = "HTTP_301"
+    }
+  }
+}
+
+# 도메인 레코드 연결: Route 53에 ALB 주소를 등록합니다.
+# www.도메인 연결
+resource "aws_route53_record" "www" {
+  # 어느 호스팅 영역(도메인 관리소)에 기록할지 ID 지정
+  # data.aws_route53_zone.selected 는 route53.tf 에 있음
+  zone_id = data.aws_route53_zone.selected.zone_id
+  # 실제 사용할 도메인 이름 (예: www.cloud-study.in)
+  name    = "www.${var.domain_name}"
+  # 레코드 타입: A 레코드 (IPv4 주소 연결)
+  # 하지만 아래 alias 설정을 쓰면 단순 IP가 아닌 AWS 리소스로 직접 연결됩니다.
+  type    = "A"
+  #  별칭(Alias) 설정: AWS 리소스를 도메인에 직접 매핑
+  alias {
+    # 연결할 대상: 위에서 만든 ALB의 실제 DNS 주소
+    name                   = aws_lb.web_alb.dns_name
+    # ALB가 속한 지역의 고유 ID (Route 53이 내부적으로 경로를 찾을 때 사용)
+    zone_id                = aws_lb.web_alb.zone_id
+    # 대상의 상태 확인: ALB가 죽어있으면 DNS 응답을 하지 않도록 설정 (고가용성)
+    evaluate_target_health = true
+  }
+}
+
+# 루트(root) 도메인 연결
+resource "aws_route53_record" "root" {
+  zone_id = data.aws_route53_zone.selected.zone_id
+  name    = var.domain_name
+  type    = "A"
+  alias {
+    name                   = aws_lb.web_alb.dns_name
+    zone_id                = aws_lb.web_alb.zone_id
+    evaluate_target_health = true
+  }
+}
 
 
 # 1. ALB 전용 보안 그룹 (Security Group)
@@ -99,19 +169,6 @@ resource "aws_lb_target_group_attachment" "web_attach" {
   target_group_arn = aws_lb_target_group.web_tg.arn    # 연결할 대상 그룹의 고유 주소(ARN)
   target_id        = aws_instance.my_ec2[count.index].id # 등록할 개별 EC2 인스턴스 ID
   port             = 80                                # 트래픽을 전달받을 EC2의 포트 번호
-}
-
-# 5. ALB 리스너 (Listener) - 외부 요청을 받아들이는 문지기 역할
-resource "aws_lb_listener" "web_listener" {
-  load_balancer_arn = aws_lb.web_alb.arn # 리스너를 부착할 ALB의 고유 주소(ARN)
-  port              = "80"               # ALB가 외부로부터 수신 대기할 포트 번호
-  protocol          = "HTTP"             # 수신 대기 프로토콜 (암호화되지 않은 HTTP)
-
-  # 기본 동작: 80번 포트로 들어온 요청의 처리 방식 정의
-  default_action {
-    type             = "forward"                      # 들어온 요청을 대상 그룹으로 그대로 전달
-    target_group_arn = aws_lb_target_group.web_tg.arn # 요청을 전달할 목적지 대상 그룹 지정
-  }
 }
 
 # 생성된 ALB의 접속 도메인 주소 출력
